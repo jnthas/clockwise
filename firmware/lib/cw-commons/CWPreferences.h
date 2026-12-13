@@ -31,6 +31,12 @@ struct ClockwiseParams
     const char* const PREF_DRIVER = "driver";
     const char* const PREF_I2CSPEED = "i2cSpeed";
     const char* const PREF_E_PIN = "E_pin";    
+    const char* const PREF_WEATHER_LAT = "weatherLat";
+    const char* const PREF_WEATHER_LON = "weatherLon";
+    const char* const PREF_NIGHT_FILE = "nightFile";
+    const char* const PREF_NIGHT_MODE = "nightMode";
+    const char* const PREF_NIGHT_START = "nightStart";
+    const char* const PREF_NIGHT_END = "nightEnd";
 
     bool swapBlueGreen;
     bool swapBlueRed;
@@ -52,6 +58,12 @@ struct ClockwiseParams
     uint8_t driver;
     uint32_t i2cSpeed;
     uint8_t E_pin; 
+    String weatherLat;
+    String weatherLon;
+    String nightFile;          // second face for the night, empty = off
+    uint8_t nightMode;         // 0 hours, 1 sun (is_day)
+    uint8_t nightStart;        // hour the night starts, 0-23
+    uint8_t nightEnd;          // hour the night ends, 0-23
 
     ClockwiseParams() {
         preferences.begin("clockwise", false); 
@@ -86,6 +98,12 @@ struct ClockwiseParams
         preferences.putUInt(PREF_DRIVER, driver);
         preferences.putUInt(PREF_I2CSPEED, i2cSpeed);
         preferences.putUInt(PREF_E_PIN, E_pin);
+        preferences.putString(PREF_WEATHER_LAT, weatherLat);
+        preferences.putString(PREF_WEATHER_LON, weatherLon);
+        preferences.putString(PREF_NIGHT_FILE, nightFile);
+        preferences.putUInt(PREF_NIGHT_MODE, nightMode);
+        preferences.putUInt(PREF_NIGHT_START, nightStart);
+        preferences.putUInt(PREF_NIGHT_END, nightEnd);
     }
 
     void load()
@@ -110,6 +128,12 @@ struct ClockwiseParams
         driver = preferences.getUInt(PREF_DRIVER, 0);
         i2cSpeed = preferences.getUInt(PREF_I2CSPEED, (uint32_t)8000000);
         E_pin = preferences.getUInt(PREF_E_PIN, 18);
+        weatherLat = preferences.getString(PREF_WEATHER_LAT, "");
+        weatherLon = preferences.getString(PREF_WEATHER_LON, "");
+        nightFile = preferences.getString(PREF_NIGHT_FILE, "");
+        nightMode = preferences.getUInt(PREF_NIGHT_MODE, 0);
+        nightStart = preferences.getUInt(PREF_NIGHT_START, 19);
+        nightEnd = preferences.getUInt(PREF_NIGHT_END, 7);
     }
 
 };
