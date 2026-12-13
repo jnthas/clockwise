@@ -51,3 +51,6 @@
 *.code-workspace
 
 # End of https://www.toptal.com/developers/gitignore/api/c++,platformio,vscode
+
+# Clockface injected into lib/ for the build (symlink or Windows junction)
+lib/cw-cf-*
