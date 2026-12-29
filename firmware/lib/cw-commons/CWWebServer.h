@@ -2,6 +2,8 @@
 
 #include <WiFi.h>
 #include <CWPreferences.h>
+#include <CWWeather.h>
+#include "CWReload.h"
 #include "StatusController.h"
 #include "SettingsWebPage.h"
 
@@ -97,6 +99,10 @@ struct ClockwiseWebServer
     } else if (method == "POST" && path == "/restart") {
       client.println("HTTP/1.0 204 No Content");
       force_restart = true;
+    } else if (method == "POST" && path == "/reload") {
+      // Re-fetch and rebuild the current theme in place, no reboot.
+      cwReloadRequested() = true;
+      client.println("HTTP/1.0 204 No Content");
     } else if (method == "POST" && path == "/set") {
       ClockwiseParams::getInstance()->load();
       //a baby seal has died due this ifs
@@ -123,8 +129,10 @@ struct ClockwiseWebServer
         ClockwiseParams::getInstance()->ntpServer = value;
       } else if (key == ClockwiseParams::getInstance()->PREF_CANVAS_FILE) {
         ClockwiseParams::getInstance()->canvasFile = value;
+        cwReloadRequested() = true;        // no reboot needed for a new face
       } else if (key == ClockwiseParams::getInstance()->PREF_CANVAS_SERVER) {
         ClockwiseParams::getInstance()->canvasServer = value;
+        cwReloadRequested() = true;
       } else if (key == ClockwiseParams::getInstance()->PREF_MANUAL_POSIX) {
         ClockwiseParams::getInstance()->manualPosix = value;
       } else if (key == ClockwiseParams::getInstance()->PREF_DISPLAY_ROTATION) {
@@ -135,13 +143,40 @@ struct ClockwiseWebServer
         ClockwiseParams::getInstance()->i2cSpeed = value.toInt();
       }  else if (key == ClockwiseParams::getInstance()->PREF_E_PIN) {
         ClockwiseParams::getInstance()->E_pin = value.toInt();
+      }  else if (key == ClockwiseParams::getInstance()->PREF_WEATHER_LAT) {
+        ClockwiseParams::getInstance()->weatherLat = value;
+      }  else if (key == ClockwiseParams::getInstance()->PREF_WEATHER_LON) {
+        ClockwiseParams::getInstance()->weatherLon = value;
+      }  else if (key == ClockwiseParams::getInstance()->PREF_NIGHT_FILE) {
+        ClockwiseParams::getInstance()->nightFile = value;
+        cwReloadRequested() = true;        // re-evaluate which face applies now
+      }  else if (key == ClockwiseParams::getInstance()->PREF_NIGHT_MODE) {
+        ClockwiseParams::getInstance()->nightMode = value.toInt();
+        cwReloadRequested() = true;
+      }  else if (key == ClockwiseParams::getInstance()->PREF_NIGHT_START) {
+        ClockwiseParams::getInstance()->nightStart = value.toInt();
+        cwReloadRequested() = true;
+      }  else if (key == ClockwiseParams::getInstance()->PREF_NIGHT_END) {
+        ClockwiseParams::getInstance()->nightEnd = value.toInt();
+        cwReloadRequested() = true;
       }
       ClockwiseParams::getInstance()->save();
       client.println("HTTP/1.0 204 No Content");
+    } else if (method == "POST" && path == "/locate") {
+      // Weather card: the generic provider resolves the network's location with
+      // ip-api.com and stores it, so themes can ask for the weather without
+      // knowing coordinates.
+      bool ok = CWWeather::getInstance()->locate();
+
+      ClockwiseParams::getInstance()->load();
+      client.println("HTTP/1.0 204 No Content");
+      client.printf(HEADER_TEMPLATE_S, ClockwiseParams::getInstance()->PREF_WEATHER_LAT, ClockwiseParams::getInstance()->weatherLat.c_str());
+      client.printf(HEADER_TEMPLATE_S, ClockwiseParams::getInstance()->PREF_WEATHER_LON, ClockwiseParams::getInstance()->weatherLon.c_str());
+      client.printf(HEADER_TEMPLATE_S, "weatherCity", CWWeather::getInstance()->lastCity().c_str());
+      client.printf(HEADER_TEMPLATE_D, "weatherLocated", ok ? 1 : 0);
+      client.println();
     }
   }
-
-
 
   void readPin(WiFiClient client, String key, uint16_t pin) {
     ClockwiseParams::getInstance()->load();
@@ -171,6 +206,12 @@ struct ClockwiseWebServer
     client.printf(HEADER_TEMPLATE_S, ClockwiseParams::getInstance()->PREF_CANVAS_FILE, ClockwiseParams::getInstance()->canvasFile.c_str());
     client.printf(HEADER_TEMPLATE_S, ClockwiseParams::getInstance()->PREF_CANVAS_SERVER, ClockwiseParams::getInstance()->canvasServer.c_str());
     client.printf(HEADER_TEMPLATE_S, ClockwiseParams::getInstance()->PREF_MANUAL_POSIX, ClockwiseParams::getInstance()->manualPosix.c_str());
+    client.printf(HEADER_TEMPLATE_S, ClockwiseParams::getInstance()->PREF_WEATHER_LAT, ClockwiseParams::getInstance()->weatherLat.c_str());
+    client.printf(HEADER_TEMPLATE_S, ClockwiseParams::getInstance()->PREF_WEATHER_LON, ClockwiseParams::getInstance()->weatherLon.c_str());
+    client.printf(HEADER_TEMPLATE_S, ClockwiseParams::getInstance()->PREF_NIGHT_FILE, ClockwiseParams::getInstance()->nightFile.c_str());
+    client.printf(HEADER_TEMPLATE_D, ClockwiseParams::getInstance()->PREF_NIGHT_MODE, ClockwiseParams::getInstance()->nightMode);
+    client.printf(HEADER_TEMPLATE_D, ClockwiseParams::getInstance()->PREF_NIGHT_START, ClockwiseParams::getInstance()->nightStart);
+    client.printf(HEADER_TEMPLATE_D, ClockwiseParams::getInstance()->PREF_NIGHT_END, ClockwiseParams::getInstance()->nightEnd);
     client.printf(HEADER_TEMPLATE_D, ClockwiseParams::getInstance()->PREF_DISPLAY_ROTATION, ClockwiseParams::getInstance()->displayRotation);
     client.printf(HEADER_TEMPLATE_D, ClockwiseParams::getInstance()->PREF_DRIVER, ClockwiseParams::getInstance()->driver);
     client.printf(HEADER_TEMPLATE_D, ClockwiseParams::getInstance()->PREF_I2CSPEED, ClockwiseParams::getInstance()->i2cSpeed);

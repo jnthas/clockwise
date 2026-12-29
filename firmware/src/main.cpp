@@ -7,6 +7,7 @@
 #include <WiFiController.h>
 #include <CWDateTime.h>
 #include <CWPreferences.h>
+#include <CWReload.h>
 #include <CWWebServer.h>
 #include <StatusController.h>
 
@@ -164,6 +165,15 @@ void loop()
   if (wifi.connectionSucessfulOnce)
   {
     clockface->update();
+  }
+
+  // A theme change (or POST /reload) rebuilds the face on the spot: the
+  // descriptor is re-fetched and re-rendered in ~1-2 s instead of a reboot.
+  if (cwReloadRequested())
+  {
+    cwReloadRequested() = false;
+    Serial.println("[Canvas] reloading theme (no reboot)");
+    clockface->reload();
   }
 
   automaticBrightControl();
