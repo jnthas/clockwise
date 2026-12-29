@@ -121,6 +121,15 @@ int CWDateTime::getHour()
   return myTZ.dateTime((use24hFormat ? "H" : "h")).toInt();
 }
 
+// 0..23 whatever the display setting: getHour() returns 1..12 in 12-hour mode.
+int CWDateTime::getHour24()
+{
+  int hour = getHour();
+  if (!use24hFormat)
+    hour = (hour % 12) + (isAM() ? 0 : 12);
+  return hour;
+}
+
 int CWDateTime::getMinute()
 {
   return myTZ.dateTime("i").toInt();

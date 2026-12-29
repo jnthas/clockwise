@@ -52,6 +52,9 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
   <script>
     function createCards(settings) {
       console.log(settings);
+      const nightStartHour = (settings.nightstart === undefined || settings.nightstart === "") ? 19 : settings.nightstart;
+      const nightEndHour = (settings.nightend === undefined || settings.nightend === "") ? 7 : settings.nightend;
+      const nightSunMode = settings.nightmode == 1;
       const cards = [
         {
           title: "Display Bright",
@@ -120,7 +123,7 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
         },
         {
           title: "[Canvas] Description file",
-          description: "Name of the description file to be rendered without extension.",
+          description: "Name of the description file to be rendered without extension. Applies immediately — the face reloads without a restart.",
           formInput: "<input id='descFile' class='w3-input w3-light-grey' name='descFile' type='text' placeholder='Description File' value='" + settings.canvasfile + "'>",
           icon: "fa-file-image-o",
           save: "updatePreference('canvasFile', descFile.value)",
@@ -129,11 +132,38 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
         },
         {
           title: "[Canvas] Server Address",
-          description: "Server address where the description files are located. Change this to test it locally.",
+          description: "Server address where the description files are located. A path is allowed, so any Clock Club fork works, e.g. raw.githubusercontent.com/&lt;user&gt;/clock-club/refs/heads/main/shared. Applies immediately — the face reloads without a restart.",
           formInput: "<input id='serverAddress' class='w3-input w3-light-grey' name='serverAddress' type='text' placeholder='Canvas Server' value='" + settings.canvasserver + "'>",
           icon: "fa-server",
           save: "updatePreference('canvasServer', serverAddress.value)",
           property: "canvasServer",
+          exclusive: "cw-cf-0x07"
+        },
+        {
+          title: "Weather location",
+          description: "Latitude/longitude used by a theme's 'weather' element (Open-Meteo). | <a href='#' onclick='locateWeather();'>Get from my IP: </a><strong id='weatherCity'>" + (settings.weatherlat ? settings.weatherlat + ", " + settings.weatherlon : "not set") + "</strong>",
+          formInput: "<input id='wLat' class='w3-input w3-light-grey w3-cell' name='wLat' style='width:45%;' type='text' placeholder='Latitude' value='" + (settings.weatherlat || '') + "'>" +
+                     "<input id='wLon' class='w3-input w3-light-grey w3-cell' name='wLon' style='width:45%;' type='text' placeholder='Longitude' value='" + (settings.weatherlon || '') + "'>",
+          icon: "fa-cloud",
+          save: "updatePreference('weatherLat', wLat.value); updatePreference('weatherLon', wLon.value)",
+          property: "weatherLat",
+          exclusive: "cw-cf-0x07"
+        },
+        {
+          title: "Night face",
+          description: "Second description file, shown when it is dark. <strong>Sun</strong> follows the sunrise/sunset flag reported by Open-Meteo (needs the weather location above, refreshed every 30 min). <strong>Hours</strong> switches at the range below, inclusive start and exclusive end, and wraps past midnight. Leave the file empty to keep the day face around the clock. Applies immediately.",
+          formInput: "<input id='nightFile' class='w3-input w3-light-grey' name='nightFile' type='text' placeholder='Night description file' value='" + (settings.nightfile || '') + "'>" +
+                     "<select id='nightMode' class='w3-select w3-light-grey w3-margin-top'>" +
+                       "<option value='0'" + (nightSunMode ? "" : " selected") + ">Hours</option>" +
+                       "<option value='1'" + (nightSunMode ? " selected" : "") + ">Sun</option>" +
+                     "</select>" +
+                     "<div class='w3-row-padding w3-margin-top' style='padding:0;'>" +
+                       "<div class='w3-half'><input id='nightStart' class='w3-input w3-light-grey' type='number' min='0' max='23' placeholder='From hour' value='" + nightStartHour + "'></div>" +
+                       "<div class='w3-half'><input id='nightEnd' class='w3-input w3-light-grey' type='number' min='0' max='23' placeholder='To hour' value='" + nightEndHour + "'></div>" +
+                     "</div>",
+          icon: "fa-moon-o",
+          save: "updatePreference('nightFile', nightFile.value); updatePreference('nightMode', nightMode.value); updatePreference('nightStart', nightStart.value); updatePreference('nightEnd', nightEnd.value)",
+          property: "nightFile",
           exclusive: "cw-cf-0x07"
         },
         {
@@ -246,6 +276,24 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
         var headers = splitHeaders(req);
         document.getElementById("ldrPinRead").innerHTML = headers.pin;  
       });  
+    }
+
+    function locateWeather() {
+      const xhr = new XMLHttpRequest();
+      xhr.onreadystatechange = function () {
+        if (this.readyState === 2 && this.status === 204) {
+          const headers = splitHeaders(this);
+          const label = (headers.weathercity || "?") + " (" + (headers.weatherlat || "") + ", " + (headers.weatherlon || "") + ")";
+          const out = document.getElementById("weatherCity");
+          if (out) out.innerHTML = label;
+          const lat = document.getElementById("wLat");
+          const lon = document.getElementById("wLon");
+          if (lat && headers.weatherlat) lat.value = headers.weatherlat;
+          if (lon && headers.weatherlon) lon.value = headers.weatherlon;
+        }
+      };
+      xhr.open("POST", "/locate");
+      xhr.send();
     }
 
     function begin() {
